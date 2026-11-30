@@ -353,6 +353,21 @@ function createWindow() {
         }
     });
     applyWindowState();
+    const { webContents } = mainWindow;
+    // Give a crashed renderer time to recover memory before starting a new one.
+    const rendererRecoveryTimer = setInterval(() => {
+        if (
+            !appIsQuitting &&
+            !webContents.isDestroyed() &&
+            webContents.isCrashed() &&
+            !webContents.isLoading() &&
+            os.freemem() >= 512 * 1024 * 1024
+        ) {
+            console.log('Restarting crashed UI renderer');
+            webContents.reload();
+        }
+    }, 30_000);
+    webContents.once('destroyed', () => clearInterval(rendererRecoveryTimer));
     mainWindow.webContents.setUserAgent(version);
     mainWindow.webContents.on('did-start-loading', () => launchCommands.setReady(false));
     const indexPath = path.join(rootDir, 'build/html/index.html');
